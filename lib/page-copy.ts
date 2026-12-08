@@ -1,395 +1,119 @@
-import { capitalizeSentence, pick, wordCount } from "./content-utils";
+import { capitalizeSentence } from "./content-utils";
 import { factsForPage } from "./location-facts";
-import type { SeoPage } from "./pages";
-import { PHONE_DISPLAY, locationName, serviceBaseSlug } from "./pages";
-import { serviceLabelFromSlug } from "./service-labels";
+import { PHONE_DISPLAY, locationName, serviceBaseSlug, type SeoPage } from "./pages";
 
 export type FaqItem = { q: string; a: string };
 export type ContentSection = { h2: string; paragraphs: string[] };
 
-function isUrgent(page: SeoPage) {
-  const base = serviceBaseSlug(page.slug);
-  return base.includes("repair") || base.includes("roadside") || base.includes("24-hour") || base === "tire-repair";
-}
-
-function wordTarget(page: SeoPage): number {
-  if (page.kind === "national") return 800;
-  if (isUrgent(page)) return 500;
-  return 400;
-}
-
-function keywordPhrase(page: SeoPage) {
-  return page.keyword.trim() || serviceLabelFromSlug(page.slug).toLowerCase();
-}
-
-export function h1For(page: SeoPage): string {
-  const kw = keywordPhrase(page);
-  const place = locationName(page);
-  if (page.kind === "city") return `${capitalizeSentence(kw)} in ${place}`;
-  if (page.kind === "national") return `${capitalizeSentence(kw)} in Canada`;
-  return capitalizeSentence(kw);
-}
-
-const serviceHooks: Record<string, string[]> = {
-  "truck-tire-repair": [
-    "Steer and drive tires on line-haul trucks fail on schedule miles—not always on your timetable.",
-    "We note ply rating, position, and whether the tire is repairable before you roll again.",
-  ],
-  "semi-truck-tire-repair": [
-    "Semi breakdowns block lanes and yards—photos of the wheel position speed dispatch.",
-    "Heavy-duty casings need the right plug or patch method; sidewall damage often means replace.",
-  ],
-  "mobile-truck-tire-repair": [
-    "Mobile truck units carry air, jacks, and torque gear sized for fleet axles.",
-    "Tell us gate codes, scale house hours, and whether the rig is loaded.",
-  ],
-  "truck-roadside-assistance": [
-    "Roadside is about coning the lane, stabilizing the trailer, and getting you to a safe pull-off.",
-    "We coordinate tire work with jump-starts and air when multiple issues show up at once.",
-  ],
-  "emergency-tire-repair": [
-    "A flat on a busy shoulder is a safety incident until the wheel is changed or repaired.",
-    "Emergency dispatch prioritizes stranded drivers, fleet managers, and rideshare operators.",
-  ],
-  "24-hour-tire-repair": [
-    "Night shifts and winter storms push more blowouts—after-hours crews run nationwide.",
-    "Have your size, position, and spare status ready when you dial.",
-  ],
-  "roadside-tire-repair": [
-    "Shoulder width, gravel, and traffic speed all affect how we stage the truck.",
-    "We repair or swap to spare so you can reach a shop for permanent work if needed.",
-  ],
-  "mobile-tire-repair": [
-    "Mobile tire service comes to driveways, lots, and job sites—no tow required for many flats.",
-    "Passenger, light truck, and SUV sizes are common; note if you have run-flats.",
-  ],
-  "tire-repair": [
-    "Not every puncture is safe to plug—location in the tread and prior repairs matter.",
-    "We inspect beads, valves, and rims when a tire keeps losing pressure.",
-  ],
-  "flat-tire-repair": [
-    "Driving on a flat ruins the sidewall—stop as soon as it is safe and call.",
-    "We can install your spare or repair in place when the casing is sound.",
-  ],
-  "tire-puncture-repair": [
-    "Nail in the tread? Size and angle determine plug versus patch.",
-    "We follow industry guidance on repairable injury zones before sealing a puncture.",
-  ],
-  "tire-leak-repair": [
-    "Slow leaks often trace to valves, beads, or rim corrosion—not the tread.",
-    "We soap-test and torque wheels after bead work so pressure holds overnight.",
-  ],
+const serviceDetails: Record<string, string> = {
+  "truck-tire-repair": "Give the truck unit number, the affected axle and, on a dual assembly, the inside or outside position. Mention whether the truck is carrying a load.",
+  "semi-truck-tire-repair": "Tell dispatch whether the tire is on the tractor or the trailer. Identify the axle, trailer number and whether the rig is coupled or waiting in a yard.",
+  "mobile-truck-tire-repair": "Describe the truck and the space around it. A service vehicle may need different access at a customer dock, a scale or a fenced fleet yard.",
+  "truck-roadside-assistance": "Give the highway, direction of travel and nearest marked exit or kilometre sign. Mention whether the tractor, trailer or both need attention.",
+  "emergency-tire-repair": "Start with where the vehicle stopped and whether it is on a road, shoulder or private property. Dispatch can use those details to discuss the available response.",
+  "24-hour-tire-repair": "For an after-hours request, give a callback number that will reach someone at the vehicle. Ask which tire sizes and service options are available at this hour.",
+  "roadside-tire-repair": "Describe the vehicle position using details you already know. The dispatcher can discuss whether a visit at that location is feasible or another arrangement is needed.",
+  "mobile-tire-repair": "Tell dispatch whether the vehicle is in a driveway, an underground garage or an open lot. Access and clearance can determine which mobile service options are available.",
+  "tire-repair": "Tell the technician what changed and when. A recent pressure warning, a recurring leak and damage noticed after an impact give different starting points for an assessment.",
+  "flat-tire-repair": "Say when you first noticed the flat and whether the vehicle moved afterwards. If you know whether there is a spare, include that in the request.",
+  "tire-puncture-repair": "Mention any object or puncture you already noticed and which tire is affected. A technician needs to inspect the tire before confirming whether a repair is possible.",
+  "tire-leak-repair": "Tell the technician how often the same tire loses pressure and whether the problem started after recent wheel or tire work. This history helps narrow the inspection.",
 };
 
-function hookFor(page: SeoPage): string {
-  const base = serviceBaseSlug(page.slug);
-  const hooks = serviceHooks[base] ?? [
-    "Commercial tire work needs straight talk on timing, security, and code—not a vague callback window.",
-    "We explain what we can do tonight versus what waits on a measured order.",
-  ];
-  return pick(page.slug, "hook", hooks);
+function service(page: SeoPage) {
+  return page.keyword.replace(/ near me$/i, "");
 }
 
-function localDemographicsSentence(page: SeoPage): string {
-  const place = locationName(page);
-  const f = factsForPage(page.area, "city");
-  if (!f) return `In ${place}, loading zones and yard parking rules shape how fast we can stage tire and axle hardware.`;
-  return pick(page.slug, "demo", [
-    `${place} (${f.population}) mixes high-footfall strips such as ${f.neighbourhood} with landmark retail near ${f.landmark}.`,
-    `Dispatch for ${place}—about ${f.population}—often stages trucks along ${f.neighbourhood} before rolling to sites by ${f.landmark}.`,
-    `Property managers in ${place} (${f.population}) know ${f.landmark}; our crews plan parking around ${f.neighbourhood} yards.`,
-  ]);
-}
-
-function localClimateSentence(page: SeoPage): string {
-  const place = locationName(page);
-  const f = factsForPage(page.area, "city");
-  if (!f) return `Seasonal weather in ${place} can stress older fleet seals—mention recent storms when you call.`;
-  return pick(page.slug, "climate", [
-    `Local climate note for ${place}: ${f.climate}`,
-    `Around ${f.landmark}, ${f.climate.toLowerCase()}`,
-    `${place} weather patterns matter—${f.climate}`,
-  ]);
-}
-
-const closings = [
-  `Call ${PHONE_DISPLAY} with the address, photos of the break, and whether the wheel well is exposed to weather.`,
-  `Reach us at ${PHONE_DISPLAY}—tell us if you need roadside tonight and permanent tire later.`,
-  `Dial ${PHONE_DISPLAY} for a clear timeline on security, measurement, and install.`,
-];
-
-export function introFor(page: SeoPage): string {
-  const kw = keywordPhrase(page);
-  const place = locationName(page);
-  const parts: string[] = [];
-
-  parts.push(hookFor(page));
-
-  if (page.kind === "national") {
-    parts.push(
-      pick(`${page.slug}:${page.id}`, "nat1", [
-        `This page is for anyone searching ${kw} across Canada—drivers, fleets, and owner-operators, and fleet managers with a broken wheel well.`,
-        `We coordinate ${kw} from coast to coast, pairing emergency roadside with proper tire orders.`,
-        `National ${kw} routing covers every province—share your postal code so we assign the nearest metro crew.`,
-      ]),
-    );
-    parts.push(
-      pick(`${page.slug}:${page.id}`, "nat2", [
-        `Canadian winters, vandalism, and vehicle strikes all show up on our dispatch board—tell us which scenario you are in.`,
-        `Ceiling height, axle hardware, and whether the lite is correct size and load rating help us quote accurately.`,
-        `Franchise and multi-site managers use this line for ${kw}—note brand standards if fleet numbering or DOT stickers matter.`,
-      ]),
-    );
-    if (page.volume) {
-      parts.push(
-        pick(page.slug, "vol", [
-          `Search demand for ${kw} stays high year-round—volume in the hundreds of monthly lookups reflects how often fleets fail without warning.`,
-          `When ${kw} spikes after holidays, early calls secure roadside slots before supplier queues grow.`,
-        ]),
-      );
-    }
-  } else if (page.kind === "city") {
-    parts.push(
-      pick(page.slug, "city-book", [
-        `You are booking ${kw} in ${place}—crews know local parking bylaws and after-hours access for yards.`,
-        `This ${kw} visit in ${place} often means securing a corner unit before morning foot traffic.`,
-      ]),
-    );
-    parts.push(localDemographicsSentence(page));
-    parts.push(localClimateSentence(page));
-    parts.push(
-      pick(`${page.slug}:${page.id}`, "city-extra", [
-        `If the break is on a axle with lug torque spec, mention it—we bring torque sticks when needed.`,
-        `Photos of the tire size stamping and any remaining debris help us order the right thickness.`,
-        `Night calls in ${place} need a site contact with keys—security desks at ${place} towers often require COI paperwork.`,
-      ]),
-    );
-  }
-
-  if (page.secondary.length) {
-    parts.push(`Related searches such as ${page.secondary[0]} are handled on the same line.`);
-  }
-
-  parts.push(pick(page.slug, "close", closings));
-
-  let text = parts.join(" ");
-  const fillers = [
-    ` We document measurements, roadside method, and install date in plain language.`,
-    ` If you are unsure whether you need repair or full replacement, describe the crack pattern when you call.`,
-    ` Insurance claims move faster when you have timestamps and photos—we can note them on the work order.`,
-  ];
-  let i = 0;
-  while (wordCount(text) < 80 && i < fillers.length) {
-    text += fillers[i++] ?? "";
-  }
-  return text;
-}
-
-function extraParagraph(page: SeoPage, salt: string): string {
-  const kw = keywordPhrase(page);
-  const place = locationName(page);
-  return pick(page.slug, salt, [
-    `Before we arrive for ${kw}, clear flat tire only if it is safe—leave sharp shards for the crew when possible.`,
-    `Photos of the full wheel well from inside and outside help when ${place} addresses share a yard sign.`,
-    `If you are leasing in ${place || "Canada"}, notify your landlord—many require approved vendors for fleet work.`,
-    `Keep customers away from hanging tire—rated tirels can collapse without warning.`,
-    `Winter storms in Canada push more roadside calls; mention if heat is off in the space overnight.`,
-  ]);
-}
-
-function padSections(page: SeoPage, sections: ContentSection[], intro: string): ContentSection[] {
-  const target = wordTarget(page);
-  const out = sections.map((s) => ({ ...s, paragraphs: [...s.paragraphs] }));
-  let total = wordCount(intro) + out.reduce((n, s) => n + wordCount(s.paragraphs.join(" ")), 0);
-  let salt = 0;
-  while (total < target && salt < 60) {
-    const idx = salt % out.length;
-    out[idx].paragraphs.push(extraParagraph(page, `pad-${salt}`));
-    total = wordCount(intro) + out.reduce((n, s) => n + wordCount(s.paragraphs.join(" ")), 0);
-    salt++;
-  }
-  return out;
-}
-
-export function sectionsFor(page: SeoPage): ContentSection[] {
-  const place = locationName(page);
-  const kw = keywordPhrase(page);
-  const intro = introFor(page);
-  const sections: ContentSection[] = [];
-
-  if (page.kind === "city") {
-    sections.push({
-      h2: `Why ${place} fleets need a local plan for ${kw}`,
-      paragraphs: [
-        localDemographicsSentence(page),
-        localClimateSentence(page),
-        pick(`${page.slug}:${page.id}`, "local2", [
-          `Plaza landlords often require COI and after-hours rules—share contact info for security or property management.`,
-          `Corner units see more wind-driven debris; mention exposure when you book ${kw}.`,
-          `Alley deliveries in ${place} can block shoulder space—tell us if the wheel well faces a laneway.`,
-        ]),
-      ],
-    });
-  } else {
-    sections.push({
-      h2: `${capitalizeSentence(kw)} routes we run weekly`,
-      paragraphs: [
-        pick(page.slug, "routes1", [
-          `Dispatch groups ${kw} by metro so measurement and install crews are not crossing provinces unnecessarily.`,
-          `We batch ${kw} roadsides at night when retail strips are quiet and parking is available.`,
-        ]),
-        pick(page.slug, "routes2", [
-          `Holiday weekends spike break-in calls for ${kw}—book security tire or polycarbonate if you are closed several days.`,
-          `Construction sites nearby sometimes vibrate older fleet seals—mention recent work next axle.`,
-        ]),
-      ],
-    });
-    sections.push({
-      h2: `How ${kw} works in Canada`,
-      paragraphs: [
-        pick(page.slug, "how1", [
-          `Safety tire markings, wind load, and local bylaws matter—we confirm before ordering custom rated sheets.`,
-          `Property managers often need photos for insurance—we provide them after roadside and after install.`,
-        ]),
-        pick(page.slug, "how2", [
-          `We do not remove the last stable lite without a plan to secure the wheel well the same day.`,
-          `If replacement makes more sense than a risky repair, we say so before you pay for a short-term fix.`,
-        ]),
-      ],
-    });
-  }
-
-  if (isUrgent(page)) {
-    sections.push({
-      h2: "When to call immediately",
-      paragraphs: [
-        `A shredded tire, exposed wheel wells to weather, or a wheel about to come loose are urgent—say so on ${PHONE_DISPLAY}.`,
-        `If anyone is injured, seek medical help first, then cordon off the area until the wheel well is secured.`,
-      ],
-    });
-  }
-
-  sections.push({
-    h2: "What to tell us on the phone",
-    paragraphs: [
-      `Street address, unit or suite, ${kw} needs, and whether you need roadside before you drive on a damaged tire.`,
-      `Access notes for ${place || "your yard"}—loading docks, elevator sizes, and security codes all affect routing.`,
-    ],
-  });
-
-  sections.push({
-    h2: "On site",
-    paragraphs: [
-      `We remove loose shards safely, board or glaze temporarily, and measure for ${kw} where permanent tire is required.`,
-      `You get a verbal summary suitable for insurers, landlords, or fleet compliance teams.`,
-    ],
-  });
-
-  sections.push({
-    h2: "After the visit",
-    paragraphs: [
-      pick(page.slug, "after1", [
-        `We confirm lead time on rated orders and whether heat-soak or all-season tire is required.`,
-        `If you need a different service in ${place || "Canada"}, ask on the call—we can often combine axle and window work.`,
-      ]),
-      extraParagraph(page, "after2"),
-    ],
-  });
-
-  return padSections(page, sections, intro);
-}
-
-export function faqsFor(page: SeoPage): FaqItem[] {
-  const kw = keywordPhrase(page);
-  const place = locationName(page);
-  const areaLabel = place || "Canada";
-
-  const base: FaqItem[] = [
-    {
-      q: pick(page.slug, "fq1", [
-        `How much does ${kw} cost in ${areaLabel}?`,
-        `What affects the price of ${kw} in ${areaLabel}?`,
-        `Is ${kw} in ${areaLabel} priced per tire or per wheel well?`,
-      ]),
-      a: pick(page.slug, "fa1", [
-        `Price depends on tire type, size, access, and whether roadside is needed tonight. Call ${PHONE_DISPLAY} with photos for a range before we book.`,
-        `We do not publish one national price because axle hardware and rated thickness vary. ${PHONE_DISPLAY} outlines typical costs for ${areaLabel}.`,
-      ]),
-    },
-    {
-      q: pick(page.slug, "fq2", [
-        `How soon can you do ${kw} in ${areaLabel}?`,
-        `What is the lead time for ${kw} near ${areaLabel}?`,
-        `Can you prioritize ${kw} if the wheel well is exposed in ${areaLabel}?`,
-      ]),
-      a: pick(page.slug, "fa2", [
-        `Board-up can often happen the same night; custom tire depends on supplier lead times. Share urgency when you dial ${PHONE_DISPLAY}.`,
-        `Exposed wheel wells and security risks move you up the queue—say so clearly when you call ${PHONE_DISPLAY}.`,
-      ]),
-    },
-    {
-      q: pick(page.slug, "fq3", [
-        `Do I need to be on site for ${kw} in ${areaLabel}?`,
-        `Can you work with my property manager for ${kw} in ${areaLabel}?`,
-        `What should I prepare before ${kw} in ${areaLabel}?`,
-      ]),
-      a: pick(page.slug, "fa3", [
-        `Someone with keys and authority to approve roadside saves time. If you are remote, send a site contact—call ${PHONE_DISPLAY} either way.`,
-        `Clear a path to the wheel well and note ceiling height limits for long tirels.`,
-      ]),
-    },
-    {
-      q: pick(page.slug, "fq4", [
-        `Is ${kw} in ${areaLabel} the same line as the rest of Canada?`,
-        `Does this page change the phone number for ${kw}?`,
-        `Can I book ${kw} for a fleet location in ${areaLabel}?`,
-      ]),
-      a: pick(page.slug, "fa4", [
-        `Yes—${PHONE_DISPLAY} is the same nationwide. This page adds local context for ${areaLabel}.`,
-        `Franchise and multi-site managers can book; tell us brand standards if tire tint or logo placement matters.`,
-      ]),
-    },
-  ];
-
-  if (page.kind === "city") {
-    const f = factsForPage(page.area, "city");
-    if (f) {
-      base.push({
-        q: `Does weather around ${f.landmark} affect tires on Canadian roads?`,
-        a: `Yes—${f.climate} Mention recent storms or vandalism when you call ${PHONE_DISPLAY}.`,
-      });
-    }
-  }
-
-  return base.slice(0, Math.max(3, 4 + (page.id % 2)));
-}
-
-export function faqHeadingFor(page: SeoPage) {
-  const place = locationName(page);
-  if (page.kind === "city") return `FAQs about ${keywordPhrase(page)} in ${place}`;
-  return `FAQs about ${keywordPhrase(page)} in Canada`;
+export function h1For(page: SeoPage) {
+  return `${capitalizeSentence(service(page))} in ${locationName(page)}`;
 }
 
 export function heroLeadFor(page: SeoPage) {
-  const kw = keywordPhrase(page);
+  return serviceDetails[serviceBaseSlug(page.slug)] ?? "Give dispatch the vehicle type, wheel position and the location where the tire can be inspected.";
+}
+
+export function introFor(page: SeoPage) {
   const place = locationName(page);
-  if (page.kind === "city") {
-    return pick(page.slug, "hero-lead", [
-      `${capitalizeSentence(kw)} in ${place}—roadside tonight, proper tire when the tirel is ready.`,
-      `Broken wheel well in ${place}? We secure the site first, then order correct size and load rating ${kw} tire.`,
-      `${place} crews for ${kw}: photos, access notes, and lug torque spec details speed dispatch.`,
-    ]);
+  const facts = page.kind === "city" ? factsForPage(page.area, "city") : undefined;
+  const directions = facts
+    ? `For a call in ${place}, a landmark such as ${facts.landmark} can help orient the dispatcher. If you are near ${facts.neighbourhood}, give the entrance for vehicles as well as the street address.`
+    : "For a request in Canada, start with the province and municipality. On a highway, the route number and direction of travel are more useful than the name of a distant town.";
+  return `If you need ${service(page)} in ${place}, call ${PHONE_DISPLAY} with your location, vehicle type and the tire position if known. ${heroLeadFor(page)} ${directions} Ask which options are available for your vehicle, what the visit would cost and when to expect the next update. You can make the initial call even if you do not have the tire size or all the vehicle details.`;
+}
+
+export function sectionsFor(page: SeoPage): ContentSection[] {
+  const sections = [
+    {
+      h2: "Help dispatch find the vehicle",
+      paragraphs: [
+        "Give the street address and the entrance that a service vehicle should use. A shopping centre or industrial park may have several entrances on different roads. A parking level, row or loading bay is helpful once the technician reaches the property. Tell dispatch who can provide access if the gate closes before the scheduled visit.",
+        "For a highway call, distinguish the road you are on from the exit you passed. A landmark visible across a divided road may be on the other carriageway. Use information you already have, such as the location shown on your phone or the last exit you remember. You do not need to walk along the road to collect details.",
+      ],
+    },
+    {
+      h2: "Identify the vehicle and wheel",
+      paragraphs: [
+        "Give the make and model, or the fleet unit number if that identifies the vehicle more reliably. Describe the wheel from the driver's position, for example front passenger side or rear driver side. For a trailer, specify whether you mean the towing vehicle or the trailer. Mention a second affected tire at the start of the call.",
+        "If the tire size is already in your service records or a photo, have it ready. If it is unknown, say so. Some vehicles use different sizes on different axles. A previous estimate or order can help the technician identify what was fitted, though the markings on the vehicle still need to be checked before replacement.",
+      ],
+    },
+    {
+      h2: "Describe what you noticed",
+      paragraphs: [
+        "Tell the technician whether the pressure loss happened suddenly or over several days. Mention a recent tire rotation, seasonal changeover or impact if it preceded the issue. Describe the warning you saw or the change you felt in your own words. The technician can use that sequence without relying on a diagnosis made over the phone.",
+        "Existing photos can help explain which wheel is involved. A close view of a loose object or the outside of a tire cannot show the condition of the whole tire. If you do not already have a photo, continue the conversation using the vehicle description and location. Dispatch can explain what information is still needed.",
+      ],
+    },
+    {
+      h2: "Compare the service options",
+      paragraphs: [
+        "Ask whether the quote covers assessment only, a repair if suitable, installation of an available spare or provision of a replacement tire. These are different jobs. If the first option is unavailable after inspection, ask the technician to explain the alternative and its price before you authorize the change.",
+        "If the vehicle has a spare, mention whether it is a full-size spare or a temporary spare if you know. If there is a wheel lock, identify who has the key. For rental or leased vehicles, check the agreement for the party that approves repairs and give dispatch the appropriate contact or reference.",
+      ],
+    },
+    {
+      h2: "Confirm timing and price",
+      paragraphs: [
+        "Request the callout fee, the labour included, and the cost of any parts under consideration. Ask how travel, after-hours service, disposal and tax would appear on the estimate. If the technician needs to inspect the tire before pricing the repair, confirm the inspection charge separately so you know what the initial authorization covers.",
+        "Ask when to expect the next update and which number it will come from. A visit time may depend on the vehicle's location, suitable tire stock and access to the property. If the vehicle moves or the person meeting the technician changes, update dispatch using the same service reference to avoid a second request.",
+      ],
+    },
+  ];
+  if (page.kind === "national") {
+    sections.push({
+      h2: "Coordinate a fleet or multi-vehicle request",
+      paragraphs: [
+        "A fleet dispatcher can provide a unit number, the driver’s callback number and the name of the person who can approve work. State whether the driver may authorize an inspection or whether the technician must first contact the fleet office. A purchase order for the visit may have a different limit from an authorization for a replacement tire.",
+        "When reporting several vehicles, identify each wheel concern separately. Two similar trucks in the same yard can have different specifications. Tell the dispatcher which vehicle needs attention first and whether the appointment must fit a site's gate or loading hours. Record any authorization against the correct unit so that the eventual invoice can be matched to the service request.",
+      ],
+    }, {
+      h2: "Keep a record of the visit",
+      paragraphs: [
+        "Ask the technician to identify the wheel inspected, what they found and what work you approved. If a replacement is fitted, record its size and the work order number. If work must continue at a shop, ask which parts of the initial assessment were completed so the next technician can pick up the request accurately.",
+        "Before closing the request, confirm the contact for questions about the invoice and any follow-up identified by the technician. Keep the estimate and the final work order together. A fleet office can use the vehicle number, date, location and wheel position to distinguish this event from an earlier service call concerning the same vehicle.",
+      ],
+    });
   }
-  return pick(page.slug, "hero-lead", [
-    `${capitalizeSentence(kw)} across Canada—retail, restaurants, and offices on one emergency line.`,
-    `National ${kw}: security first, then field measurements for code-compliant replacement tire.`,
-    `From coast to coast, ${kw} dispatch pairs spare wheel or plug kit with permanent lites.`,
-  ]);
+  return sections;
+}
+
+export function faqsFor(page: SeoPage): FaqItem[] {
+  const place = locationName(page);
+  return [
+    { q: `What information do I need for ${service(page)} in ${place}?`, a: heroLeadFor(page) },
+    { q: "Can I request help without knowing the tire size?", a: `Yes. Call ${PHONE_DISPLAY} with your location and vehicle details. Tell dispatch which information is unknown so they can explain the next step.` },
+    { q: "Can a repair be confirmed by phone?", a: "A technician needs to inspect the tire to determine whether it can be repaired. Ask what the assessment covers and who will approve further work." },
+    { q: "What if the vehicle belongs to a fleet?", a: "Give the unit number and the contact who can authorize work. Mention any purchase-order requirements before booking the visit." },
+  ];
+}
+
+export function faqHeadingFor(page: SeoPage) {
+  return `Questions about ${service(page)} in ${locationName(page)}`;
 }
 
 export function breadcrumbLabels(page: SeoPage) {
   const place = locationName(page);
-  const kw = capitalizeSentence(keywordPhrase(page));
+  const kw = capitalizeSentence(service(page));
   if (page.kind === "national") {
     return { hub: "Services", hubPath: "/services", parent: null, current: `${kw} Canada` };
   }

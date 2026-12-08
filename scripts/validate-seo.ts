@@ -92,7 +92,7 @@ for (const page of PAGES) {
     if (!facts) errors.push(`Missing city facts: ${page.slug}`);
     else {
       const body = `${intro} ${sectionsFor(page).flatMap((s) => s.paragraphs).join(" ")}`;
-      const factHits = [facts.landmark, facts.neighbourhood, facts.population, facts.climate].filter((f) =>
+      const factHits = [facts.landmark, facts.neighbourhood, facts.population].filter((f) =>
         body.includes(f.split(" ")[0] ?? ""),
       );
       if (factHits.length < 2) errors.push(`City page needs 2+ local facts in copy: ${page.slug}`);
